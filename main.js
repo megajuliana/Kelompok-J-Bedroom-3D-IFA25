@@ -196,84 +196,121 @@ selectColor.addEventListener('change', (e) => {
   dirLight.color.set(e.target.value);
 });
 
-// 4. Transformasi Objek dengan Batasan Anti-Tembus Dinding & Lantai
-const selectObject = document.getElementById('select-object');
-const rangePosX = document.getElementById('range-posx');
-const rangePosZ = document.getElementById('range-posz');
-const rangeRotY = document.getElementById('range-roty');
-const rangeScale = document.getElementById('range-scale');
-const valPosX = document.getElementById('val-posx');
-const valPosZ = document.getElementById('val-posz');
-const valRotY = document.getElementById('val-roty');
-const valScale = document.getElementById('val-scale');
+// 4. Panel Transformasi Individual Per Objek (Revisi Masukan Dosen)
+const objectLabels = {
+  bed: "Kasur (Bed)",
+  wardrobe: "Lemari (Wardrobe)",
+  desk: "Meja + Kursi (Desk)",
+  window: "Jendela (Window)",
+  lamp: "Lampu Lantai (Lamp)",
+  frame1: "Figura 1 (Dinar)",
+  frame2: "Figura 2 (Mega)",
+  frame3: "Figura 3 (Anggota 3)"
+};
 
-// Fungsi untuk memperbarui posisi slider sesuai dengan objek yang sedang dipilih
-function updateControlValues() {
-  const activeObjKey = selectObject.value;
-  const obj = objectsMap[activeObjKey];
-  if (obj) {
-    rangePosX.value = obj.position.x;
-    valPosX.innerText = obj.position.x.toFixed(1);
-    
-    rangePosZ.value = obj.position.z;
-    valPosZ.innerText = obj.position.z.toFixed(1);
-    
-    const rotDeg = THREE.MathUtils.radToDeg(obj.rotation.y) % 360;
-    rangeRotY.value = rotDeg >= 0 ? rotDeg : rotDeg + 360;
-    valRotY.innerText = Math.round(rangeRotY.value);
-
-    rangeScale.value = obj.scale.x;
-    valScale.innerText = obj.scale.x.toFixed(1);
-  }
-}
-
-selectObject.addEventListener('change', updateControlValues);
-
-// Fungsi pembatas agar objek tidak keluar dari batas ruangan (-3.5 s/d 3.5)
+const panelContainer = document.getElementById('objects-panel-container');
+const objectPanels = {};
+        
 function clampPosition(val) {
   const limit = 3.5;
   return Math.max(-limit, Math.min(limit, val));
 }
 
-rangePosX.addEventListener('input', (e) => {
-  const obj = objectsMap[selectObject.value];
-  if (obj) {
-    let newX = parseFloat(e.target.value);
-    newX = clampPosition(newX);
+// Generate panel kontrol tersendiri untuk setiap objek
+Object.keys(objectLabels).forEach((key) => {
+  const details = document.createElement('details');
+  details.className = 'obj-card';
+  details.id = `panel-${key}`;
+
+  details.innerHTML = `
+    <summary>${objectLabels[key]}</summary>
+    <label>Geser X: <span id="val-posx-${key}">0</span></label>
+    <input type="range" id="range-posx-${key}" min="-3.5" max="3.5" step="0.1" value="0" />
+
+    <label>Geser Z: <span id="val-posz-${key}">0</span></label>
+    <input type="range" id="range-posz-${key}" min="-3.4" max="3.4" step="0.1" value="0" />
+
+    <label>Rotasi Y: <span id="val-roty-${key}">0</span>°</label>
+    <input type="range" id="range-roty-${key}" min="0" max="360" step="1" value="0" />
+
+    <label>Skala: <span id="val-scale-${key}">1.0</span></label>
+    <input type="range" id="range-scale-${key}" min="0.5" max="2" step="0.1" value="1" />
+  `;
+
+  panelContainer.appendChild(details);
+  objectPanels[key] = details;
+
+  // Event listeners khusus untuk objek ini
+  const rX = details.querySelector(`#range-posx-${key}`);
+  const rZ = details.querySelector(`#range-posz-${key}`);
+  const rRot = details.querySelector(`#range-roty-${key}`);
+  const rScale = details.querySelector(`#range-scale-${key}`);
+
+  const vX = details.querySelector(`#val-posx-${key}`);
+  const vZ = details.querySelector(`#val-posz-${key}`);
+  const vRot = details.querySelector(`#val-roty-${key}`);
+  const vScale = details.querySelector(`#val-scale-${key}`);
+
+  rX.addEventListener('input', (e) => {
+    const obj = objectsMap[key];
+    if (!obj) return;
+    const newX = clampPosition(parseFloat(e.target.value));
     obj.position.x = newX;
-    rangePosX.value = newX;
-    valPosX.innerText = newX.toFixed(1);
-  }
-});
+    rX.value = newX;
+    vX.innerText = newX.toFixed(1);
+  });
 
-rangePosZ.addEventListener('input', (e) => {
-  const obj = objectsMap[selectObject.value];
-  if (obj) {
-    let newZ = parseFloat(e.target.value);
-    newZ = clampPosition(newZ);
+  rZ.addEventListener('input', (e) => {
+    const obj = objectsMap[key];
+    if (!obj) return;
+    const newZ = clampPosition(parseFloat(e.target.value));
     obj.position.z = newZ;
-    rangePosZ.value = newZ;
-    valPosZ.innerText = newZ.toFixed(1);
-  }
-});
+    rZ.value = newZ;
+    vZ.innerText = newZ.toFixed(1);
+  });
 
-rangeRotY.addEventListener('input', (e) => {
-  const obj = objectsMap[selectObject.value];
-  if (obj) {
+  rRot.addEventListener('input', (e) => {
+    const obj = objectsMap[key];
+    if (!obj) return;
     const deg = parseFloat(e.target.value);
     obj.rotation.y = THREE.MathUtils.degToRad(deg);
-    valRotY.innerText = Math.round(deg);
-  }
-});
+    vRot.innerText = Math.round(deg);
+  });
 
-rangeScale.addEventListener('input', (e) => {
-  const obj = objectsMap[selectObject.value];
-  if (obj) {
+  rScale.addEventListener('input', (e) => {
+    const obj = objectsMap[key];
+    if (!obj) return;
     const scl = parseFloat(e.target.value);
     obj.scale.set(scl, scl, scl);
-    valScale.innerText = scl.toFixed(1);
-  }
+    vScale.innerText = scl.toFixed(1);
+  });
 });
+
+// Sinkronkan nilai awal semua panel setelah semua aset 3D selesai dimuat
+function updateControlValues() {
+  Object.keys(objectLabels).forEach((key) => {
+    const obj = objectsMap[key];
+    if (!obj) return;
+
+    const rX = document.getElementById(`range-posx-${key}`);
+    const rZ = document.getElementById(`range-posz-${key}`);
+    const rRot = document.getElementById(`range-roty-${key}`);
+    const rScale = document.getElementById(`range-scale-${key}`);
+
+    rX.value = obj.position.x;
+    document.getElementById(`val-posx-${key}`).innerText = obj.position.x.toFixed(1);
+
+    rZ.value = obj.position.z;
+    document.getElementById(`val-posz-${key}`).innerText = obj.position.z.toFixed(1);
+
+    const rotDeg = THREE.MathUtils.radToDeg(obj.rotation.y) % 360;
+    rRot.value = rotDeg >= 0 ? rotDeg : rotDeg + 360;
+    document.getElementById(`val-roty-${key}`).innerText = Math.round(rRot.value);
+
+    rScale.value = obj.scale.x;
+    document.getElementById(`val-scale-${key}`).innerText = obj.scale.x.toFixed(1);
+  });
+}
 
 // D. Dinding Samping Kanan
 const rightWallGeo = new THREE.BoxGeometry(0.2, wallHeight, roomSize);
@@ -287,16 +324,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-});
-
-function checkLoading() {
-  loadedCount++;
-  if (loadedCount >= totalAssets) {
-    loadingEl.style.opacity = '0';
-    setTimeout(() => loadingEl.remove(), 500);
-    updateControlValues(); // Sinkronkan slider setelah objek termuat
-  }
-}
+  });
 
 // Animation Loop
 function animate() {

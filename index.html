@@ -50,30 +50,10 @@
       </select>
     </div>
 
-    <div class="control-group"> 
-      <h3>Transformasi Objek (Pilih & Ubah)</h3>
-      <select id="select-object">
-        <option value="bed">Kasur (Bed)</option>
-        <option value="wardrobe">Lemari (Wardrobe)</option>
-        <option value="desk">Meja + Kursi (Desk)</option>
-        <option value="window">Jendela (Window)</option>
-        <option value="lamp">Lampu Lantai (Lamp)</option>
-        <option value="frame1">Figura 1 (Anggota 1)</option>
-        <option value="frame2">Figura 2 (Anggota 2)</option>
-        <option value="frame3">Figura 3 (Anggota 3)</option>
-      </select>
-      
-      <label>Geser X (Kiri/Kanan): <span id="val-posx">0</span></label>
-      <input type="range" id="range-posx" min="-3.5" max="3.5" step="0.1" value="0" />
-
-      <label>Geser Z (Depan/Belakang): <span id="val-posz">0</span></label>
-      <input type="range" id="range-posz" min="-3.4" max="3.4" step="0.1" value="0" />
-
-      <label>Rotasi Y (Putar): <span id="val-roty">0</span>°</label>
-      <input type="range" id="range-roty" min="0" max="360" step="1" value="0" />
-
-      <label>Skala (Ukuran): <span id="val-scale">1.0</span></label>
-      <input type="range" id="range-scale" min="0.5" max="2" step="0.1" value="1" />
+    <div class="control-group" id="objects-panel-container">
+      <h3>Kontrol Per Objek</h3>
+      <p style="font-size: 0.72rem; color: #aaa; margin: 2px 0 8px;">Klik panel atau klik objek 3D langsung</p>
+      <!-- Panel tiap objek akan di-generate otomatis oleh JS agar rapi -->
     </div>
   </div>
 

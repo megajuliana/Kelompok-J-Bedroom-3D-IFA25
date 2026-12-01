@@ -210,7 +210,7 @@ const objectLabels = {
 
 const panelContainer = document.getElementById('objects-panel-container');
 const objectPanels = {};
-        
+
 function clampPosition(val) {
   const limit = 3.5;
   return Math.max(-limit, Math.min(limit, val));
@@ -318,6 +318,44 @@ const rightWall = new THREE.Mesh(rightWallGeo, wallMat);
 rightWall.position.set(roomSize / 2, wallHeight / 2, 0);
 rightWall.receiveShadow = true;
 scene.add(rightWall);
+
+// 5. Raycaster: Klik langsung benda 3D di layar untuk membuka panelnya
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
+renderer.domElement.addEventListener('pointerdown', (event) => {
+  mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+  mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+  raycaster.setFromCamera(mouse, camera);
+
+  const interactableObjects = Object.values(objectsMap).filter(Boolean);
+  const intersects = raycaster.intersectObjects(interactableObjects, true);
+
+  if (intersects.length > 0) {
+    let clickedMesh = intersects[0].object;
+
+    // Cari root object yang cocok dengan objectsMap
+    let foundKey = null;
+    while (clickedMesh) {
+      for (const [key, rootObj] of Object.entries(objectsMap)) {
+        if (rootObj === clickedMesh) {
+          foundKey = key;
+          break;
+        }
+      }
+      if (foundKey) break;
+      clickedMesh = clickedMesh.parent;
+    }
+
+    if (foundKey && objectPanels[foundKey]) {
+      // Tutup panel lain dan buka panel objek yang diklik
+      Object.values(objectPanels).forEach(panel => (panel.open = false));
+      objectPanels[foundKey].open = true;
+      objectPanels[foundKey].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+});
 
 // Window Resize Handler
 window.addEventListener('resize', () => {

@@ -28,7 +28,8 @@ controls.target.set(0, 1.2, 0);
 // ==========================================
 // 2. PENCAHAYAAN (AMBIENT, SUNLIGHT & JENDELA)
 // ==========================================
-const ambientLight = new THREE.AmbientLight(0xfff8ee, 1.4);
+// [UBAH] Warna ambientLight menentukan rona/tint pada area bayangan benda
+const ambientLight = new THREE.AmbientLight(0xdce8f5, 1.3);
 scene.add(ambientLight);
 
 // Cahaya utama dari arah kiri atas (searah jendela agar bayangan tidak terhalang dinding kanan)
@@ -493,44 +494,77 @@ btnLamp.addEventListener('click', () => {
   setLampState(!isLampOn);
 });
 
+// [UBAH] Mengatur warna cahaya, rona bayangan (ambientLight), dan sudut/panjang bayangan tiap waktu
 function applyTimeAtmosphere(preset) {
   if (preset === 'pagi') {
     isNight = false;
     scene.background = new THREE.Color(0xdbeeff);
-    ambientLight.intensity = 1.2;
-    dirLight.color.set(0xffe9c4);
-    dirLight.intensity = 1.4;
-    windowLight.color.set(0xffe4b5);
-    windowLight.intensity = 16;
+
+    // Bayangan pagi bersemu biru sejuk embun pagi, sinar matahari keemasan lembut
+    ambientLight.color.set(0x9bb8d9);
+    ambientLight.intensity = 1.1;
+
+    dirLight.color.set(0xffe0a3);
+    dirLight.intensity = 1.5;
+    dirLight.position.set(-9, 6.5, 5); // Matahari pagi agak rendah -> bayangan memanjang ke kanan depan
+
+    windowLight.color.set(0xffdfa0);
+    windowLight.intensity = 18;
+    windowLight.target.position.set(1.4, 0, -0.8);
+
     btnMode.innerText = 'Mode: Siang';
   } else if (preset === 'sore') {
     isNight = false;
     scene.background = new THREE.Color(0xf4b183);
-    ambientLight.intensity = 0.9;
-    dirLight.color.set(0xff8c42);
-    dirLight.intensity = 1.3;
-    windowLight.color.set(0xff7b29);
-    windowLight.intensity = 20;
+
+    // Bayangan sore bersemu ungu-hangat senja, sinar matahari jingga pekat
+    ambientLight.color.set(0x9e768f);
+    ambientLight.intensity = 0.85;
+
+    dirLight.color.set(0xff7b29);
+    dirLight.intensity = 1.6;
+    dirLight.position.set(-10, 5.0, -3); // Matahari sore rendah dari depan-kiri -> bayangan panjang & dramatis
+
+    windowLight.color.set(0xff6a1a);
+    windowLight.intensity = 22;
+    windowLight.target.position.set(1.6, 0, 0.8);
+
     btnMode.innerText = 'Mode: Siang';
   } else if (preset === 'malam') {
     isNight = true;
     scene.background = new THREE.Color(0x0a1128);
-    ambientLight.intensity = 0.25;
-    dirLight.color.set(0x6b8cce);
-    dirLight.intensity = 0.25;
-    windowLight.color.set(0x4a6fa5); // Cahaya bulan kebiruan dari jendela
-    windowLight.intensity = 4;
+
+    // Bayangan malam gelap biru tua pekat, cahaya bulan biru dingin
+    ambientLight.color.set(0x1b2b4b);
+    ambientLight.intensity = 0.35;
+
+    dirLight.color.set(0x5c85d6);
+    dirLight.intensity = 0.45;
+    dirLight.position.set(-6, 8.5, 3);
+
+    windowLight.color.set(0x4d79ff); // Sinar bulan kebiruan menembus jendela
+    windowLight.intensity = 7;
+    windowLight.target.position.set(0.8, 0, -0.5);
+
     btnMode.innerText = 'Mode: Malam';
-    setLampState(true); // Otomatis nyala saat masuk mode malam, tapi tetap bisa dimatikan via tombol!
+    setLampState(true); // Lampu kamar menyala memberi bayangan hangat oranye di sekitar meja/kasur
   } else {
     // Siang (Default)
     isNight = false;
     scene.background = new THREE.Color(0xcfe8f7);
-    ambientLight.intensity = 1.4;
+
+    // Bayangan siang netral sedikit kebiruan langit cerah, sinar putih hangat
+    ambientLight.color.set(0xc9dcf0);
+    ambientLight.intensity = 1.3;
+
     dirLight.color.set(0xfff6e5);
-    dirLight.intensity = 1.6;
+    dirLight.intensity = 1.7;
+    dirLight.position.set(-6, 11, 3); // Matahari siang tinggi -> bayangan lebih pendek & tegas
+
     windowLight.color.set(0xfff5dc);
     windowLight.intensity = 18;
+    windowLight.target.position.set(0.5, 0, -0.3);
+
     btnMode.innerText = 'Mode: Siang';
   }
 }
@@ -538,8 +572,10 @@ function applyTimeAtmosphere(preset) {
 btnMode.addEventListener('click', () => {
   if (!isNight) {
     applyTimeAtmosphere('malam');
+    selectColor.value = 'malam'; // [BARU] Sinkronkan dropdown
   } else {
     applyTimeAtmosphere('siang');
+    selectColor.value = 'siang'; // [BARU] Sinkronkan dropdown
     setLampState(false);
   }
 });

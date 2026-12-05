@@ -107,41 +107,81 @@ function applyPhotoTexture(model, texture) {
 
 // layout awal asset 3d
 const assetFiles = [
-  { key: 'wardrobe', path: 'assets/wardrobe.glb', pos: [2.5, 0, -3.3] }, 
-  { key: 'bed', path: 'assets/bed.glb', pos: [-1.6, 0, -2.5] },          
-  { key: 'lamp', path: 'assets/lamp.glb', pos: [-0.1, 0, -3.4] },        
-  { key: 'window', path: 'assets/window.glb', pos: [-3.5, 2, 1.4] },     
-  { key: 'desk', path: 'assets/desk.glb', pos: [-3.5, 0, 1.3] },         
-  { key: 'frame1', path: 'assets/frame1.glb', pos: [-0.6, 2.5, -3.9] },  
+  { key: 'wardrobe', path: 'assets/wardrobe.glb', pos: [2.2, 0, -3.3], rotY: Math.PI },
+  { key: 'bed',      path: 'assets/bed.glb',      pos: [-1.5, 0, -2.5], rotY: 0 },
+  { key: 'lamp',     path: 'assets/lamp.glb',     pos: [-0.2, 0, -3.3], rotY: 0 },
+  { key: 'window',   path: 'assets/window.glb',   pos: [-3.88, 1.9, 2.0], rotY: Math.PI / 2 },
+  { key: 'desk',     path: 'assets/desk.glb',     pos: [-3.3, 0, 0.5],  rotY: Math.PI / 2 },
+    { key: 'frame1', path: 'assets/frame1.glb', pos: [-0.6, 2.5, -3.9] },  
   { key: 'frame2', path: 'assets/frame2.glb', pos: [-2.8, 2.5, -3.9] },  
-  { key: 'clock', path: 'assets/clock.glb', pos: [-1.7, 2.5, -3.9] }   
-];      
+  { key: 'clock', path: 'assets/clock.glb', pos: [-1.7, 2.5, -3.9] }
+];
 
 assetFiles.forEach(item => {
   loader.load(item.path, (gltf) => {
     const obj = gltf.scene;
     obj.position.set(...item.pos);
+    obj.rotation.y = item.rotY || 0; // Terapkan rotasi awal
     obj.scale.set(1, 1, 1);
-    obj.castShadow = true;
-    obj.receiveShadow = true; 
-    
-    if (item.key === 'frame1') applyPhotoTexture(obj, texture1);
-    if (item.key === 'frame2') applyPhotoTexture(obj, texture2);   
+
+    obj.traverse((child) => {
+      if (child.isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
 
     scene.add(obj);
     objectsMap[item.key] = obj;
+
+    // Pastikan status lampu sinkron begitu lamp.glb selesai dimuat
+    if (item.key === 'lamp') {
+      setLampState(isNight);
+    }
+
     checkLoading();
   }, undefined, (error) => {
     console.warn(`Gagal memuat ${item.path}, menggunakan fallback box.`, error);
     const geo = new THREE.BoxGeometry(0.8, 0.8, 0.8);
     const mat = new THREE.MeshStandardMaterial({ color: 0x888888 });
-    const fallbackMesh = new THREE.Mesh(geo, mat); 
+    const fallbackMesh = new THREE.Mesh(geo, mat);
     fallbackMesh.position.set(...item.pos);
     scene.add(fallbackMesh);
     objectsMap[item.key] = fallbackMesh;
     checkLoading();
-  }); 
+  });
 });
+
+// ==========================================
+// LAMPU TIDUR (POINT LIGHT + EFEK PIJAR)
+// ==========================================
+const lampLight = new THREE.PointLight(0xffb347, 0, 7, 1.5); // Intensitas awal 0 (mati saat siang)
+lampLight.position.set(-0.2, 1.4, -3.1); // Sesuaikan Y dengan tinggi kap lamp.glb
+lampLight.castShadow = true;
+lampLight.shadow.bias = -0.005;
+scene.add(lampLight);
+
+function setLampState(turnOn) {
+  lampLight.intensity = turnOn ? 3.5 : 0;
+
+  if (objectsMap.lamp) {
+    objectsMap.lamp.traverse((child) => {
+      if (child.isMesh && child.material) {
+        child.material.emissive = new THREE.Color(turnOn ? 0xff9933 : 0x000000);
+        child.material.emissiveIntensity = turnOn ? 0.9 : 0;
+      }
+    });
+  }
+}
+
+// Karpet hijau di tengah ruangan (opsional)
+const rug = new THREE.Mesh(
+  new THREE.BoxGeometry(2.6, 0.02, 2.0),
+  new THREE.MeshStandardMaterial({ color: 0x8fa368, roughness: 0.9 })
+);
+rug.position.set(0.3, 0.01, 0.8);
+rug.receiveShadow = true;
+scene.add(rug);
 
 // --- UI INTERAKTIVITAS & KONTROL ---
 // 1. Kamera Views
@@ -164,20 +204,23 @@ document.getElementById('btn-orbit').addEventListener('click', () => {
 });
 
 // 2. Mode Siang / Malam
+// 2. Mode Siang / Malam
 let isNight = false;
 const btnMode = document.getElementById('btn-mode');
 btnMode.addEventListener('click', () => {
   isNight = !isNight;
   if (isNight) {
     scene.background = new THREE.Color(0x0a1128);
-    ambientLight.intensity = 0.3;
-    dirLight.intensity = 0.5;
+    ambientLight.intensity = 0.25;
+    dirLight.intensity = 0.2;
     btnMode.innerText = "Mode: Malam";
+    setLampState(true); // Lampu kamar menyala hangat
   } else {
     scene.background = new THREE.Color(0xbfe3ff);
     ambientLight.intensity = 3;
     dirLight.intensity = 2;
     btnMode.innerText = "Mode: Siang";
+    setLampState(false); // Lampu kamar mati saat siang
   }
 });
 

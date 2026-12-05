@@ -82,13 +82,139 @@ backWall.receiveShadow = true;
 scene.add(backWall);
 
 // C. Dinding Samping Kiri
-const leftWallGeo = new THREE.BoxGeometry(0.2, wallHeight, roomSize);
-const leftWall = new THREE.Mesh(leftWallGeo, wallMat);
-leftWall.position.set(-roomSize / 2, wallHeight / 2, 0);
-leftWall.receiveShadow = true;
-scene.add(leftWall);
+// C. Dinding Samping Kiri (UBAH: lubang dinding dibuat otomatis mengikuti ukuran asli window.glb)
+const leftWallGroup = new THREE.Group();
+leftWallGroup.position.set(-roomSize / 2, 0, 0);
+scene.add(leftWallGroup);
+
+function buildLeftWallWithHoles(windowObj) {
+  // Bersihkan dinding lama jika dipanggil ulang
+  while (leftWallGroup.children.length > 0) {
+    leftWallGroup.remove(leftWallGroup.children[0]);
+  }
+
+  const wallThickness = 0.2;
+
+  // Jika model jendela belum dimuat, buat dinding utuh sementara
+  if (!windowObj) {
+    const tempWall = new THREE.Mesh(
+      new THREE.BoxGeometry(wallThickness, wallHeight, roomSize),
+      wallMat
+    );
+    tempWall.position.set(0, wallHeight / 2, 0);
+    tempWall.receiveShadow = true;
+    leftWallGroup.add(tempWall);
+    return;
+  }
+
+  // [BARU] Hitung bounding box (ukuran & posisi asli) tiap bagian jendela di dalam window.glb
+ windowObj.updateMatrixWorld(true);
+  const meshBoxes = [];
+
+  windowObj.traverse((child) => {
+    if (child.isMesh) {
+      const box = new THREE.Box3().setFromObject(child);
+      if (!box.isEmpty()) {
+        meshBoxes.push(box);
+      }
+    }
+  });
+
+  // [BARU] Pisahkan mesh menjadi kelompok jendela kiri & jendela kanan berdasarkan titik tengah keseluruhan
+  const fullBox = new THREE.Box3().setFromObject(windowObj);
+  const midZ = (fullBox.min.z + fullBox.max.z) / 2;
+
+  const leftWindowBox = new THREE.Box3();
+  const rightWindowBox = new THREE.Box3();
+
+  meshBoxes.forEach((b) => {
+    const centerZ = (b.min.z + b.max.z) / 2;
+    if (centerZ < midZ) {
+      leftWindowBox.union(b);
+    } else {
+      rightWindowBox.union(b);
+    }
+  });
+
+  const windowBoxes = [];
+  if (!leftWindowBox.isEmpty()) windowBoxes.push(leftWindowBox);
+  if (!rightWindowBox.isEmpty()) windowBoxes.push(rightWindowBox);
+
+  // Urutkan lubang dari Z terkecil (belakang) ke Z terbesar (depan)
+  windowBoxes.sort((a, b) => a.min.z - b.min.z);
+
+  const margin = 0.04;
+  const holes = windowBoxes.map(b => ({
+    minY: b.min.y + margin,
+    maxY: b.max.y - margin,
+    minZ: b.min.z + margin,
+    maxZ: b.max.z - margin
+  }));
+
+  // Buat pilar-pilar dinding di antara setiap lubang jendela (termasuk pilar tengah di antara 2 jendela)
+  let currentZ = -roomSize / 2;
+
+  holes.forEach((h) => {
+    // 1. Pilar di sebelah kiri lubang ini
+    const pillarDepth = h.minZ - currentZ;
+    if (pillarDepth > 0.01) {
+      const pillar = new THREE.Mesh(
+        new THREE.BoxGeometry(wallThickness, wallHeight, pillarDepth),
+        wallMat
+      );
+      pillar.position.set(0, wallHeight / 2, currentZ + pillarDepth / 2);
+      leftWallGroup.add(pillar);
+    }
+
+    const holeWidth = h.maxZ - h.minZ;
+    const holeCenterZ = (h.minZ + h.maxZ) / 2;
+
+    // 2. Dinding di bawah lubang jendela
+    if (h.minY > 0.01) {
+      const bottomPart = new THREE.Mesh(
+        new THREE.BoxGeometry(wallThickness, h.minY, holeWidth),
+        wallMat
+      );
+      bottomPart.position.set(0, h.minY / 2, holeCenterZ);
+      leftWallGroup.add(bottomPart);
+    }
+
+    // 3. Dinding di atas lubang jendela
+    const topHeight = wallHeight - h.maxY;
+    if (topHeight > 0.01) {
+      const topPart = new THREE.Mesh(
+        new THREE.BoxGeometry(wallThickness, topHeight, holeWidth),
+        wallMat
+      );
+      topPart.position.set(0, h.maxY + topHeight / 2, holeCenterZ);
+      leftWallGroup.add(topPart);
+    }
+
+    currentZ = h.maxZ;
+  });
+
+  // 4. Pilar penutup terakhir sampai ujung depan ruangan (z = +4)
+  const endPillarDepth = (roomSize / 2) - currentZ;
+  if (endPillarDepth > 0.01) {
+    const endPillar = new THREE.Mesh(
+      new THREE.BoxGeometry(wallThickness, wallHeight, endPillarDepth),
+      wallMat
+    );
+    endPillar.position.set(0, wallHeight / 2, currentZ + endPillarDepth / 2);
+    leftWallGroup.add(endPillar);
+  }
+
+  leftWallGroup.children.forEach(part => {
+    part.castShadow = true;
+    part.receiveShadow = true;
+  });
+}
+
+// Bangun dinding sementara sebelum aset .glb selesai di-load
+buildLeftWallWithHoles(null);
 
 // D. Dinding Samping Kanan
+const rightWallGroup = new THREE.Group();
 const rightWallGeo = new THREE.BoxGeometry(0.2, wallHeight, roomSize);
 const rightWall = new THREE.Mesh(rightWallGeo, wallMat);
 rightWall.position.set(roomSize / 2, wallHeight / 2, 0);
@@ -145,7 +271,7 @@ const assetFiles = [
   { key: 'wardrobe', path: 'assets/wardrobe.glb', pos: [2.2, 0, -3.3],   rotY: Math.PI },
   { key: 'bed',      path: 'assets/bed.glb',      pos: [-1.5, 0, -2.5],  rotY: 0 },
   { key: 'lamp',     path: 'assets/lamp.glb',     pos: [-0.2, 0, -3.3],  rotY: 0 },
-  { key: 'window',   path: 'assets/window.glb',   pos: [-3.88, 2.1, 1.1], rotY: Math.PI / 2 },
+  { key: 'window',   path: 'assets/window.glb',   pos: [-3.92, 2.1, 1.1], rotY: Math.PI / 2 },
   { key: 'desk',     path: 'assets/desk.glb',     pos: [-3.25, 0, 1.1],  rotY: Math.PI / 2 },
   { key: 'clock',    path: 'assets/clock.glb',    pos: [-1.5, 3.1, -3.89], rotY: 0 }
 ];
@@ -162,7 +288,13 @@ assetFiles.forEach(item => {
         // Jendela tidak memblokir cahaya agar sinar matahari bisa menembus masuk
         child.castShadow = item.key !== 'window';
         child.receiveShadow = true;
+
+        // Render 2 sisi (DoubleSide) pada jendela agar kusen/bingkai terlihat jelas dari luar & dalam
+        if (item.key === 'window' && child.material) {
+          child.material.side = THREE.DoubleSide;
+        }
       }
+      
     });
 
     scene.add(obj);
@@ -170,6 +302,10 @@ assetFiles.forEach(item => {
 
     if (item.key === 'lamp') {
       setLampState(isLampOn);
+    }
+
+    if (item.key === 'window') {
+      buildLeftWallWithHoles(obj);
     }
 
     checkLoading();
@@ -447,7 +583,7 @@ const panelContainer = document.getElementById('objects-panel-container');
 const objectPanels = {};
 
 function clampPosition(val) {
-  const limit = 3.898;
+  const limit = 4.0; // Batas geser ±4.0 agar tidak keluar dari ruangan
   return Math.max(-limit, Math.min(limit, val));
 }
 
@@ -459,10 +595,10 @@ Object.keys(objectLabels).forEach((key) => {
   details.innerHTML = `
     <summary>${objectLabels[key]}</summary>
     <label>Geser X: <span id="val-posx-${key}">0</span></label>
-    <input type="range" id="range-posx-${key}" min="-3.9" max="3.9" step="0.1" value="0" />
+    <input type="range" id="range-posx-${key}" min="-4.0" max="4.0" step="0.1" value="0" />
 
     <label>Geser Z: <span id="val-posz-${key}">0</span></label>
-    <input type="range" id="range-posz-${key}" min="-3.9" max="3.9" step="0.1" value="0" />
+    <input type="range" id="range-posz-${key}" min="-4.0" max="4.0" step="0.1" value="0" />
 
     <label>Rotasi Y: <span id="val-roty-${key}">0</span>°</label>
     <input type="range" id="range-roty-${key}" min="0" max="360" step="1" value="0" />
@@ -505,7 +641,11 @@ Object.keys(objectLabels).forEach((key) => {
     vZ.innerText = newZ.toFixed(1);
 
     if (key === 'lamp') lampLight.position.z = newZ;
-    if (key === 'window') windowLight.position.z = newZ;
+    if (key === 'window') {
+      windowLight.position.z = newZ;
+      buildLeftWallWithHoles(obj);
+    }
+    
   });
 
   rRot.addEventListener('input', (e) => {
@@ -522,6 +662,9 @@ Object.keys(objectLabels).forEach((key) => {
     const scl = parseFloat(e.target.value);
     obj.scale.set(scl, scl, scl);
     vScale.innerText = scl.toFixed(1);
+
+    if (key === 'window') buildLeftWallWithHoles(obj);
+    
   });
 });
 

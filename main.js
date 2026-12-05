@@ -14,7 +14,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-document.body.appendChild(renderer.domElement);
+document.body.appendChild(renderer.domElement); 
 
 // OrbitControls
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -70,7 +70,7 @@ const objectsMap = {
   lamp: null,
   frame1: null,
   frame2: null,
-  frame3: null
+  clock: null
 };
 
 // Loading Textures & Models
@@ -84,19 +84,19 @@ function checkLoading() {
   if (loadedCount >= totalAssets) {
     loadingEl.style.opacity = '0';
     setTimeout(() => loadingEl.remove(), 500);
+    updateControlValues();
   }
 }
 
 // Load 3 Tekstur Foto Anggota
 const textureLoader = new THREE.TextureLoader();
 const texture1 = textureLoader.load('textures/dinar.jpg', () => applyPhotoTexture(objectsMap.frame1, texture1));
-const texture2 = textureLoader.load('textures/mega.jpg', () => applyPhotoTexture(objectsMap.frame2, texture2));
-const texture3 = textureLoader.load('textures/foto3.jpg', () => applyPhotoTexture(objectsMap.frame3, texture3));
+const texture2 = textureLoader.load('textures/mega.jpg', () => applyPhotoTexture(objectsMap.frame2, texture2)); 
 
 function applyPhotoTexture(model, texture) {
   if (!model) return;   
   model.traverse((child) => {
-    if (child.isMesh) {
+    if (child.isMesh) { 
       child.material = new THREE.MeshStandardMaterial({
         map: texture,
         roughness: 0.2
@@ -114,7 +114,7 @@ const assetFiles = [
   { key: 'desk', path: 'assets/desk.glb', pos: [-3.5, 0, 1.3] },         
   { key: 'frame1', path: 'assets/frame1.glb', pos: [-0.6, 2.5, -3.9] },  
   { key: 'frame2', path: 'assets/frame2.glb', pos: [-2.8, 2.5, -3.9] },  
-  { key: 'frame3', path: 'assets/frame3.glb', pos: [-1.7, 2.5, -3.9] }   
+  { key: 'clock', path: 'assets/clock.glb', pos: [-1.7, 2.5, -3.9] }   
 ];      
 
 assetFiles.forEach(item => {
@@ -123,11 +123,10 @@ assetFiles.forEach(item => {
     obj.position.set(...item.pos);
     obj.scale.set(1, 1, 1);
     obj.castShadow = true;
-    obj.receiveShadow = true;
+    obj.receiveShadow = true; 
     
     if (item.key === 'frame1') applyPhotoTexture(obj, texture1);
-    if (item.key === 'frame2') applyPhotoTexture(obj, texture2);
-    if (item.key === 'frame3') applyPhotoTexture(obj, texture3);
+    if (item.key === 'frame2') applyPhotoTexture(obj, texture2);   
 
     scene.add(obj);
     objectsMap[item.key] = obj;
@@ -136,12 +135,12 @@ assetFiles.forEach(item => {
     console.warn(`Gagal memuat ${item.path}, menggunakan fallback box.`, error);
     const geo = new THREE.BoxGeometry(0.8, 0.8, 0.8);
     const mat = new THREE.MeshStandardMaterial({ color: 0x888888 });
-    const fallbackMesh = new THREE.Mesh(geo, mat);
+    const fallbackMesh = new THREE.Mesh(geo, mat); 
     fallbackMesh.position.set(...item.pos);
     scene.add(fallbackMesh);
     objectsMap[item.key] = fallbackMesh;
     checkLoading();
-  });
+  }); 
 });
 
 // --- UI INTERAKTIVITAS & KONTROL ---
@@ -205,7 +204,7 @@ const objectLabels = {
   lamp: "Lampu Lantai (Lamp)",
   frame1: "Figura 1 (Dinar)",
   frame2: "Figura 2 (Mega)",
-  frame3: "Figura 3 (Anggota 3)"
+  clock: "Jam Dinding (Clock)"
 };
 
 const panelContainer = document.getElementById('objects-panel-container');

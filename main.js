@@ -28,7 +28,6 @@ controls.target.set(0, 1.2, 0);
 // ==========================================
 // 2. PENCAHAYAAN (AMBIENT, SUNLIGHT & JENDELA)
 // ==========================================
-// [UBAH] Warna ambientLight menentukan rona/tint pada area bayangan benda
 const ambientLight = new THREE.AmbientLight(0xdce8f5, 1.3);
 scene.add(ambientLight);
 
@@ -249,7 +248,8 @@ const objectsMap = {
   lamp: null,
   frame1: null,
   frame2: null,
-  clock: null
+  clock: null,
+  wallSign: null
 };
 
 const loader = new GLTFLoader();
@@ -457,6 +457,142 @@ function setLampState(turnOn) {
 }
 
 // ==========================================
+// 6B. [UBAH] HIASAN DINDING KANAN: NEON LED SCRIPT SIGN WARNA COKLAT KAYU VINTAGE
+// ==========================================
+let isSignOn = true;
+let neonLights = [];
+let neonMaterial = null;
+let neonTexOn = null;
+let neonTexOff = null;
+
+// Membuat tekstur tulisan neon transparan bernuansa coklat kayu vintage & pendar warm amber
+function generateNeonSignTexture(isOn) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 2048;
+  canvas.height = 800;
+  const ctx = canvas.getContext('2d');
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Helper menggambar teks neon script coklat vintage dengan pendar lampu hangat
+  function drawNeonScript(text, x, y, fontSize) {
+    ctx.font = `italic bold ${fontSize}px "Brush Script MT", "Segoe Script", "Lucida Handwriting", cursive`;
+
+    if (isOn) {
+      // Layer 1: Pendar luar lebar (warm amber lembut ke dinding)
+      ctx.save();
+      ctx.shadowColor = '#b86b28';
+      ctx.shadowBlur = 55;
+      ctx.strokeStyle = 'rgba(184, 107, 40, 0.7)';
+      ctx.lineWidth = 20;
+      ctx.strokeText(text, x, y);
+      ctx.restore();
+
+      // Layer 2: Pendar tengah (coklat karamel hangat)
+      ctx.save();
+      ctx.shadowColor = '#ffaa44';
+      ctx.shadowBlur = 24;
+      ctx.strokeStyle = '#9c6f44'; // Selaras dengan warna lantai kayu (0x9c6f44)
+      ctx.lineWidth = 12;
+      ctx.strokeText(text, x, y);
+      ctx.restore();
+
+      // Layer 3: Inti tulisan coklat kayu tua agar tegas & kontras di dinding
+      ctx.save();
+      ctx.shadowColor = '#ffcf87';
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = '#4e2e16';
+      ctx.strokeStyle = '#6e4220';
+      ctx.lineWidth = 3;
+      ctx.fillText(text, x, y);
+      ctx.strokeText(text, x, y);
+      ctx.restore();
+    } else {
+      // Tampilan tulisan saat lampu dimatikan (coklat kayu matte vintage)
+      ctx.save();
+      ctx.strokeStyle = '#3b2210';
+      ctx.lineWidth = 4;
+      ctx.strokeText(text, x, y);
+      ctx.fillStyle = '#6e4726';
+      ctx.fillText(text, x, y);
+      ctx.restore();
+    }
+  }
+
+  // Baris 1: Kelompok J
+  drawNeonScript('Kelompok J', canvas.width / 2, 235, 175);
+
+  // Baris 2: Dinar & Mega + simbol hati ♡
+  drawNeonScript('Dinar & Mega ♡', canvas.width / 2, 515, 195);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function createNeonWallSign() {
+  const signGroup = new THREE.Group();
+  const signW = 3.6;
+  const signH = 1.4;
+
+  neonTexOn = generateNeonSignTexture(true);
+  neonTexOff = generateNeonSignTexture(false);
+
+  // Material transparan agar tulisan menempel langsung di dinding dengan pendar warm amber
+  neonMaterial = new THREE.MeshStandardMaterial({
+    map: neonTexOn,
+    emissiveMap: neonTexOn,
+    emissive: new THREE.Color(0xd98a3c),
+    emissiveIntensity: 0.95,
+    transparent: true,
+    alphaTest: 0.02,
+    depthWrite: false,
+    roughness: 0.35
+  });
+
+  const neonPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(signW, signH),
+    neonMaterial
+  );
+  signGroup.add(neonPlane);
+
+  // 3 titik lampu pendar warm amber di sepanjang tulisan agar dinding memantulkan cahaya hangat
+  const lightPositionsX = [-1.1, 0, 1.1];
+  lightPositionsX.forEach((lx) => {
+    const pLight = new THREE.PointLight(0xffaa44, 1.8, 5.2, 1.6);
+    pLight.position.set(lx, 0, 0.28);
+    signGroup.add(pLight);
+    neonLights.push(pLight);
+  });
+
+  // Tempel tipis di permukaan dalam dinding kanan menghadap ke dalam ruangan
+  signGroup.position.set(roomSize / 2 - 0.115, 2.45, 0.45);
+  signGroup.rotation.y = -Math.PI / 2;
+
+  scene.add(signGroup);
+  objectsMap.wallSign = signGroup;
+}
+
+function setWallSignState(turnOn) {
+  isSignOn = turnOn;
+  if (neonMaterial) {
+    neonMaterial.map = turnOn ? neonTexOn : neonTexOff;
+    neonMaterial.emissiveMap = turnOn ? neonTexOn : null;
+    neonMaterial.emissiveIntensity = turnOn ? (isNight ? 1.5 : 0.85) : 0;
+    neonMaterial.needsUpdate = true;
+  }
+  neonLights.forEach((light) => {
+    light.intensity = turnOn ? (isNight ? 3.2 : 1.4) : 0;
+  });
+}
+
+createNeonWallSign();
+
+// ==========================================
 // 7. UI INTERAKTIVITAS & KONTROL
 // ==========================================
 // 1. Kamera Views
@@ -566,7 +702,9 @@ function applyTimeAtmosphere(preset) {
     windowLight.target.position.set(0.5, 0, -0.3);
 
     btnMode.innerText = 'Mode: Siang';
+    
   }
+  setWallSignState(isSignOn);
 }
 
 btnMode.addEventListener('click', () => {
@@ -612,7 +750,8 @@ const objectLabels = {
   lamp: "Lampu Lantai (Lamp)",
   frame1: "Figura 1 (Dinar)",
   frame2: "Figura 2 (Mega)",
-  clock: "Jam Dinding (Clock)"
+  clock: "Jam Dinding (Clock)",
+  wallSign: "Neon Kelompok J"
 };
 
 const panelContainer = document.getElementById('objects-panel-container');
@@ -760,6 +899,9 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
     if (foundKey) {
       if (foundKey === 'lamp') {
         setLampState(!isLampOn);
+      }
+      if (foundKey === 'wallSign') {
+        setWallSignState(!isSignOn);
       }
       if (objectPanels[foundKey]) {
         Object.values(objectPanels).forEach(panel => (panel.open = false));

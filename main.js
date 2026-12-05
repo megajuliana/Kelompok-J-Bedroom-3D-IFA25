@@ -1,51 +1,78 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// Setup Scene, Camera, Renderer
+// ==========================================
+// 1. SETUP SCENE, CAMERA, RENDERER
+// ==========================================
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xbfe3ff); // Default Day Mode background
+scene.background = new THREE.Color(0xcfe8f7); // Default langit cerah siang hari
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-camera.position.set(0, 5, 10);
+camera.position.set(0, 5.2, 9.8);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-document.body.appendChild(renderer.domElement); 
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
 
 // OrbitControls
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.05;
+controls.target.set(0, 1.2, 0);
 
-// Pencahayaan (Lighting)
-const ambientLight = new THREE.AmbientLight(0xffffff, 3);
+// ==========================================
+// 2. PENCAHAYAAN (AMBIENT, SUNLIGHT & JENDELA)
+// ==========================================
+const ambientLight = new THREE.AmbientLight(0xfff8ee, 1.4);
 scene.add(ambientLight);
 
-const dirLight = new THREE.DirectionalLight(0xffffff, 2);
-dirLight.position.set(5, 8, 5);
+// Cahaya utama dari arah kiri atas (searah jendela agar bayangan tidak terhalang dinding kanan)
+const dirLight = new THREE.DirectionalLight(0xfff6e5, 1.6);
+dirLight.position.set(-7, 9, 4);
 dirLight.castShadow = true;
-dirLight.shadow.mapSize.width = 1024;
-dirLight.shadow.mapSize.height = 1024;
+dirLight.shadow.mapSize.width = 2048;
+dirLight.shadow.mapSize.height = 2048;
+dirLight.shadow.camera.near = 0.5;
+dirLight.shadow.camera.far = 25;
+dirLight.shadow.camera.left = -6;
+dirLight.shadow.camera.right = 6;
+dirLight.shadow.camera.top = 6;
+dirLight.shadow.camera.bottom = -6;
+dirLight.shadow.bias = -0.0005;
 scene.add(dirLight);
 
-// MEMBUAT LANTAI & DINDING KAMAR
-const roomSize = 8;
-const wallHeight = 3.5;
+// Cahaya sinar matahari yang masuk langsung melalui jendela dinding kiri
+const windowLight = new THREE.SpotLight(0xfff5dc, 18, 16, Math.PI / 3.2, 0.45, 1.1);
+windowLight.position.set(-3.75, 2.35, 1.1);
+windowLight.target.position.set(0.8, 0, -0.5);
+windowLight.castShadow = true;
+windowLight.shadow.mapSize.width = 2048;
+windowLight.shadow.mapSize.height = 2048;
+windowLight.shadow.bias = -0.0005;
+scene.add(windowLight);
+scene.add(windowLight.target);
 
-// A. Lantai Kamar
+// ==========================================
+// 3. LANTAI, DINDING & KARPET TEMA VINTAGE
+// ==========================================
+const roomSize = 8;
+const wallHeight = 4.4; // Dinding dipertinggi agar lebih proporsional dengan lemari
+
+// A. Lantai Kayu Vintage (Warm Oak/Walnut)
 const floorGeo = new THREE.BoxGeometry(roomSize, 0.2, roomSize);
-const floorMat = new THREE.MeshStandardMaterial({ color: 0xe3cca8 });
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x9c6f44, roughness: 0.75 });
 const floor = new THREE.Mesh(floorGeo, floorMat);
 floor.position.y = -0.1;
 floor.receiveShadow = true;
 scene.add(floor);
 
-// Material untuk dinding
-const wallMat = new THREE.MeshStandardMaterial({ color: 0xfaf8f5, roughness: 0.9 });
+// Material Dinding Vintage Sage (Hijau Pastel Klasik sesuai sketsa)
+const wallMat = new THREE.MeshStandardMaterial({ color: 0xd6dfd2, roughness: 0.9 });
 
 // B. Dinding Belakang
 const backWallGeo = new THREE.BoxGeometry(roomSize, wallHeight, 0.2);
@@ -61,7 +88,32 @@ leftWall.position.set(-roomSize / 2, wallHeight / 2, 0);
 leftWall.receiveShadow = true;
 scene.add(leftWall);
 
-// --- PENYIMPANAN OBJEK 3D ---
+// D. Dinding Samping Kanan
+const rightWallGeo = new THREE.BoxGeometry(0.2, wallHeight, roomSize);
+const rightWall = new THREE.Mesh(rightWallGeo, wallMat);
+rightWall.position.set(roomSize / 2, wallHeight / 2, 0);
+rightWall.receiveShadow = true;
+scene.add(rightWall);
+
+// E. Karpet Vintage (Olive Green dengan Lis Krem Klasik)
+const rugGroup = new THREE.Group();
+const rugBorder = new THREE.Mesh(
+  new THREE.BoxGeometry(2.9, 0.015, 2.2),
+  new THREE.MeshStandardMaterial({ color: 0xdfd3b8, roughness: 0.9 })
+);
+const rugInner = new THREE.Mesh(
+  new THREE.BoxGeometry(2.65, 0.02, 1.95),
+  new THREE.MeshStandardMaterial({ color: 0x6b7c54, roughness: 0.92 })
+);
+rugBorder.receiveShadow = true;
+rugInner.receiveShadow = true;
+rugGroup.add(rugBorder, rugInner);
+rugGroup.position.set(0.35, 0.01, 0.75);
+scene.add(rugGroup);
+
+// ==========================================
+// 4. PENYIMPANAN & PEMUATAN ASET 3D
+// ==========================================
 const objectsMap = {
   bed: null,
   wardrobe: null,
@@ -73,60 +125,42 @@ const objectsMap = {
   clock: null
 };
 
-// Loading Textures & Models
 const loader = new GLTFLoader();
+const textureLoader = new THREE.TextureLoader();
 const loadingEl = document.getElementById('loader');
 let loadedCount = 0;
-const totalAssets = 8;
+const totalAssets = 6; // 6 model .glb (wardrobe, bed, lamp, window, desk, clock)
 
 function checkLoading() {
   loadedCount++;
-  if (loadedCount >= totalAssets) {
+  if (loadedCount >= totalAssets && loadingEl) {
     loadingEl.style.opacity = '0';
     setTimeout(() => loadingEl.remove(), 500);
     updateControlValues();
   }
 }
 
-// Load 3 Tekstur Foto Anggota
-const textureLoader = new THREE.TextureLoader();
-const texture1 = textureLoader.load('textures/dinar.jpg', () => applyPhotoTexture(objectsMap.frame1, texture1));
-const texture2 = textureLoader.load('textures/mega.jpg', () => applyPhotoTexture(objectsMap.frame2, texture2)); 
-
-function applyPhotoTexture(model, texture) {
-  if (!model) return;   
-  model.traverse((child) => {
-    if (child.isMesh) { 
-      child.material = new THREE.MeshStandardMaterial({
-        map: texture,
-        roughness: 0.2
-      });
-    }
-  });
-}
-
-// layout awal asset 3d
+// Layout awal aset .glb (Jendela digeser agak ke kanan di z = 1.1)
 const assetFiles = [
-  { key: 'wardrobe', path: 'assets/wardrobe.glb', pos: [2.2, 0, -3.3], rotY: Math.PI },
-  { key: 'bed',      path: 'assets/bed.glb',      pos: [-1.5, 0, -2.5], rotY: 0 },
-  { key: 'lamp',     path: 'assets/lamp.glb',     pos: [-0.2, 0, -3.3], rotY: 0 },
-  { key: 'window',   path: 'assets/window.glb',   pos: [-3.88, 1.9, 2.0], rotY: Math.PI / 2 },
-  { key: 'desk',     path: 'assets/desk.glb',     pos: [-3.3, 0, 0.5],  rotY: Math.PI / 2 },
-    { key: 'frame1', path: 'assets/frame1.glb', pos: [-0.6, 2.5, -3.9] },  
-  { key: 'frame2', path: 'assets/frame2.glb', pos: [-2.8, 2.5, -3.9] },  
-  { key: 'clock', path: 'assets/clock.glb', pos: [-1.7, 2.5, -3.9] }
+  { key: 'wardrobe', path: 'assets/wardrobe.glb', pos: [2.2, 0, -3.3],   rotY: Math.PI },
+  { key: 'bed',      path: 'assets/bed.glb',      pos: [-1.5, 0, -2.5],  rotY: 0 },
+  { key: 'lamp',     path: 'assets/lamp.glb',     pos: [-0.2, 0, -3.3],  rotY: 0 },
+  { key: 'window',   path: 'assets/window.glb',   pos: [-3.88, 2.1, 1.1], rotY: Math.PI / 2 },
+  { key: 'desk',     path: 'assets/desk.glb',     pos: [-3.25, 0, 1.1],  rotY: Math.PI / 2 },
+  { key: 'clock',    path: 'assets/clock.glb',    pos: [-1.5, 3.1, -3.89], rotY: 0 }
 ];
 
 assetFiles.forEach(item => {
   loader.load(item.path, (gltf) => {
     const obj = gltf.scene;
     obj.position.set(...item.pos);
-    obj.rotation.y = item.rotY || 0; // Terapkan rotasi awal
+    obj.rotation.y = item.rotY || 0;
     obj.scale.set(1, 1, 1);
 
     obj.traverse((child) => {
       if (child.isMesh) {
-        child.castShadow = true;
+        // Jendela tidak memblokir cahaya agar sinar matahari bisa menembus masuk
+        child.castShadow = item.key !== 'window';
         child.receiveShadow = true;
       }
     });
@@ -134,16 +168,15 @@ assetFiles.forEach(item => {
     scene.add(obj);
     objectsMap[item.key] = obj;
 
-    // Pastikan status lampu sinkron begitu lamp.glb selesai dimuat
     if (item.key === 'lamp') {
-      setLampState(isNight);
+      setLampState(isLampOn);
     }
 
     checkLoading();
   }, undefined, (error) => {
     console.warn(`Gagal memuat ${item.path}, menggunakan fallback box.`, error);
-    const geo = new THREE.BoxGeometry(0.8, 0.8, 0.8);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x888888 });
+    const geo = new THREE.BoxGeometry(0.6, 0.6, 0.2);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x8b6f4e });
     const fallbackMesh = new THREE.Mesh(geo, mat);
     fallbackMesh.position.set(...item.pos);
     scene.add(fallbackMesh);
@@ -153,16 +186,123 @@ assetFiles.forEach(item => {
 });
 
 // ==========================================
-// LAMPU TIDUR (POINT LIGHT + EFEK PIJAR)
+// 5. MEMBUAT FRAME VINTAGE MANUAL & FOTO ANGGOTA
 // ==========================================
-const lampLight = new THREE.PointLight(0xffb347, 0, 7, 1.5); // Intensitas awal 0 (mati saat siang)
-lampLight.position.set(-0.2, 1.4, -3.1); // Sesuaikan Y dengan tinggi kap lamp.glb
+function createVintageFrame({
+  width = 0.55,
+  height = 0.7,
+  borderThickness = 0.045,
+  borderDepth = 0.04,
+  woodColor = 0x4e301d,
+  photoUrl = '',
+  fallbackUrl = ''
+}) {
+  const frameGroup = new THREE.Group();
+
+  const woodMaterial = new THREE.MeshStandardMaterial({
+    color: woodColor,
+    roughness: 0.55,
+    metalness: 0.05,
+  });
+
+  // Bingkai Atas & Bawah
+  const horizontalGeo = new THREE.BoxGeometry(width, borderThickness, borderDepth);
+  const topBar = new THREE.Mesh(horizontalGeo, woodMaterial);
+  topBar.position.set(0, (height - borderThickness) / 2, borderDepth / 2);
+  topBar.castShadow = true;
+
+  const bottomBar = new THREE.Mesh(horizontalGeo, woodMaterial);
+  bottomBar.position.set(0, -(height - borderThickness) / 2, borderDepth / 2);
+  bottomBar.castShadow = true;
+
+  // Bingkai Kiri & Kanan
+  const innerHeight = height - borderThickness * 2;
+  const verticalGeo = new THREE.BoxGeometry(borderThickness, innerHeight, borderDepth);
+  const leftBar = new THREE.Mesh(verticalGeo, woodMaterial);
+  leftBar.position.set(-(width - borderThickness) / 2, 0, borderDepth / 2);
+  leftBar.castShadow = true;
+
+  const rightBar = new THREE.Mesh(verticalGeo, woodMaterial);
+  rightBar.position.set((width - borderThickness) / 2, 0, borderDepth / 2);
+  rightBar.castShadow = true;
+
+  // Matte Krem Vintage
+  const innerWidth = width - borderThickness * 2;
+  const matteGeo = new THREE.PlaneGeometry(innerWidth, innerHeight);
+  const matteMaterial = new THREE.MeshStandardMaterial({
+    color: 0xf2e8d5,
+    roughness: 0.85,
+  });
+  const matteMesh = new THREE.Mesh(matteGeo, matteMaterial);
+  matteMesh.position.set(0, 0, borderDepth * 0.45);
+  matteMesh.receiveShadow = true;
+
+  // Bidang Foto Anggota (otomatis coba .jpeg lalu fallback ke .jpg jika tidak ketemu)
+  const mattePadding = 0.035;
+  const photoGeo = new THREE.PlaneGeometry(
+    innerWidth - mattePadding * 2,
+    innerHeight - mattePadding * 2
+  );
+
+  const photoMaterial = new THREE.MeshStandardMaterial({ roughness: 0.35 });
+  textureLoader.load(
+    photoUrl,
+    (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      photoMaterial.map = tex;
+      photoMaterial.needsUpdate = true;
+    },
+    undefined,
+    () => {
+      if (fallbackUrl) {
+        textureLoader.load(fallbackUrl, (texFallback) => {
+          texFallback.colorSpace = THREE.SRGBColorSpace;
+          photoMaterial.map = texFallback;
+          photoMaterial.needsUpdate = true;
+        });
+      }
+    }
+  );
+
+  const photoMesh = new THREE.Mesh(photoGeo, photoMaterial);
+  photoMesh.position.set(0, 0, borderDepth * 0.48);
+
+  frameGroup.add(topBar, bottomBar, leftBar, rightBar, matteMesh, photoMesh);
+  return frameGroup;
+}
+
+// Pasang 2 Frame di atas kasur (menempel permukaan backWall di z = -3.898)
+const wallSurfaceZ = -roomSize / 2 + 0.1 + 0.002;
+
+const frameConfigs = [
+  { key: 'frame1', pos: [-1.05, 2.25, wallSurfaceZ], photo: 'textures/dinar.jpeg', fallback: 'textures/dinar.jpg' },
+  { key: 'frame2', pos: [-1.95, 2.25, wallSurfaceZ], photo: 'textures/mega.jpeg',  fallback: 'textures/mega.jpg' }
+];
+
+frameConfigs.forEach(item => {
+  const frame = createVintageFrame({
+    woodColor: 0x4a2c18,
+    photoUrl: item.photo,
+    fallbackUrl: item.fallback
+  });
+  frame.position.set(...item.pos);
+  scene.add(frame);
+  objectsMap[item.key] = frame;
+});
+
+// ==========================================
+// 6. LAMPU TIDUR INTERAKTIF (INDEPENDEN DARI MODE MALAM)
+// ==========================================
+let isLampOn = false;
+const lampLight = new THREE.PointLight(0xffb347, 0, 8, 1.4);
+lampLight.position.set(-0.2, 1.45, -3.15);
 lampLight.castShadow = true;
 lampLight.shadow.bias = -0.005;
 scene.add(lampLight);
 
 function setLampState(turnOn) {
-  lampLight.intensity = turnOn ? 3.5 : 0;
+  isLampOn = turnOn;
+  lampLight.intensity = turnOn ? 4.5 : 0;
 
   if (objectsMap.lamp) {
     objectsMap.lamp.traverse((child) => {
@@ -172,73 +312,126 @@ function setLampState(turnOn) {
       }
     });
   }
+
+  const btnLamp = document.getElementById('btn-lamp');
+  if (btnLamp) {
+    btnLamp.innerText = turnOn ? 'Lampu: Nyala' : 'Lampu: Mati';
+  }
 }
 
-// Karpet hijau di tengah ruangan (opsional)
-const rug = new THREE.Mesh(
-  new THREE.BoxGeometry(2.6, 0.02, 2.0),
-  new THREE.MeshStandardMaterial({ color: 0x8fa368, roughness: 0.9 })
-);
-rug.position.set(0.3, 0.01, 0.8);
-rug.receiveShadow = true;
-scene.add(rug);
-
-// --- UI INTERAKTIVITAS & KONTROL ---
+// ==========================================
+// 7. UI INTERAKTIVITAS & KONTROL
+// ==========================================
 // 1. Kamera Views
 document.getElementById('btn-front').addEventListener('click', () => {
-  camera.position.set(0, 2, 7);
-  controls.target.set(0, 1, 0);
+  camera.position.set(0, 2.2, 7.5);
+  controls.target.set(0, 1.2, 0);
   controls.enabled = false;
 });
 
 document.getElementById('btn-top').addEventListener('click', () => {
-  camera.position.set(0, 10, 0);
+  camera.position.set(0, 10.5, 0.1);
   controls.target.set(0, 0, 0);
   controls.enabled = false;
 });
 
 document.getElementById('btn-orbit').addEventListener('click', () => {
-  camera.position.set(0, 5, 10);
-  controls.target.set(0, 0, 0);
+  camera.position.set(0, 5.2, 9.8);
+  controls.target.set(0, 1.2, 0);
   controls.enabled = true;
 });
 
-// 2. Mode Siang / Malam
-// 2. Mode Siang / Malam
+// 2. Mode Siang / Malam + Tombol Saklar Lampu Terpisah
 let isNight = false;
 const btnMode = document.getElementById('btn-mode');
-btnMode.addEventListener('click', () => {
-  isNight = !isNight;
-  if (isNight) {
+
+// Tambahkan tombol saklar lampu tepat di samping tombol Mode Siang/Malam
+const btnLamp = document.createElement('button');
+btnLamp.id = 'btn-lamp';
+btnLamp.type = 'button';
+btnLamp.innerText = 'Lampu: Mati';
+btnLamp.style.marginLeft = '6px';
+btnMode.insertAdjacentElement('afterend', btnLamp);
+
+btnLamp.addEventListener('click', () => {
+  setLampState(!isLampOn);
+});
+
+function applyTimeAtmosphere(preset) {
+  if (preset === 'pagi') {
+    isNight = false;
+    scene.background = new THREE.Color(0xdbeeff);
+    ambientLight.intensity = 1.2;
+    dirLight.color.set(0xffe9c4);
+    dirLight.intensity = 1.4;
+    windowLight.color.set(0xffe4b5);
+    windowLight.intensity = 16;
+    btnMode.innerText = 'Mode: Siang';
+  } else if (preset === 'sore') {
+    isNight = false;
+    scene.background = new THREE.Color(0xf4b183);
+    ambientLight.intensity = 0.9;
+    dirLight.color.set(0xff8c42);
+    dirLight.intensity = 1.3;
+    windowLight.color.set(0xff7b29);
+    windowLight.intensity = 20;
+    btnMode.innerText = 'Mode: Siang';
+  } else if (preset === 'malam') {
+    isNight = true;
     scene.background = new THREE.Color(0x0a1128);
     ambientLight.intensity = 0.25;
-    dirLight.intensity = 0.2;
-    btnMode.innerText = "Mode: Malam";
-    setLampState(true); // Lampu kamar menyala hangat
+    dirLight.color.set(0x6b8cce);
+    dirLight.intensity = 0.25;
+    windowLight.color.set(0x4a6fa5); // Cahaya bulan kebiruan dari jendela
+    windowLight.intensity = 4;
+    btnMode.innerText = 'Mode: Malam';
+    setLampState(true); // Otomatis nyala saat masuk mode malam, tapi tetap bisa dimatikan via tombol!
   } else {
-    scene.background = new THREE.Color(0xbfe3ff);
-    ambientLight.intensity = 3;
-    dirLight.intensity = 2;
-    btnMode.innerText = "Mode: Siang";
-    setLampState(false); // Lampu kamar mati saat siang
+    // Siang (Default)
+    isNight = false;
+    scene.background = new THREE.Color(0xcfe8f7);
+    ambientLight.intensity = 1.4;
+    dirLight.color.set(0xfff6e5);
+    dirLight.intensity = 1.6;
+    windowLight.color.set(0xfff5dc);
+    windowLight.intensity = 18;
+    btnMode.innerText = 'Mode: Siang';
+  }
+}
+
+btnMode.addEventListener('click', () => {
+  if (!isNight) {
+    applyTimeAtmosphere('malam');
+  } else {
+    applyTimeAtmosphere('siang');
+    setLampState(false);
   }
 });
 
-// 3. Slider Intensitas & Warna Cahaya
+// 3. Slider Intensitas & Dropdown Warna Cahaya (Pagi, Siang, Sore, Malam + Warna Custom)
 const rangeIntensity = document.getElementById('range-intensity');
 const valIntensity = document.getElementById('val-intensity');
 rangeIntensity.addEventListener('input', (e) => {
   const val = parseFloat(e.target.value);
   dirLight.intensity = val;
+  windowLight.intensity = val * 10;
   valIntensity.innerText = val.toFixed(1);
 });
 
 const selectColor = document.getElementById('select-color');
+// Isi opsi suasana waktu (Pagi, Siang, Sore, Malam) di dropdown Warna Cahaya
+selectColor.innerHTML = `
+  <option value="siang">Siang (Putih Cerah)</option>
+  <option value="pagi">Pagi (Hangat Lembut)</option>
+  <option value="sore">Sore (Jingga Senja)</option>
+  <option value="malam">Malam (Biru Bulan)</option>
+`;
+
 selectColor.addEventListener('change', (e) => {
-  dirLight.color.set(e.target.value);
+  applyTimeAtmosphere(e.target.value);
 });
 
-// 4. Panel Transformasi Individual Per Objek (Revisi Masukan Dosen)
+// 4. Panel Transformasi Individual Per Objek
 const objectLabels = {
   bed: "Kasur (Bed)",
   wardrobe: "Lemari (Wardrobe)",
@@ -254,11 +447,10 @@ const panelContainer = document.getElementById('objects-panel-container');
 const objectPanels = {};
 
 function clampPosition(val) {
-  const limit = 3.5;
+  const limit = 3.898;
   return Math.max(-limit, Math.min(limit, val));
 }
 
-// Generate panel kontrol tersendiri untuk setiap objek
 Object.keys(objectLabels).forEach((key) => {
   const details = document.createElement('details');
   details.className = 'obj-card';
@@ -267,10 +459,10 @@ Object.keys(objectLabels).forEach((key) => {
   details.innerHTML = `
     <summary>${objectLabels[key]}</summary>
     <label>Geser X: <span id="val-posx-${key}">0</span></label>
-    <input type="range" id="range-posx-${key}" min="-3.5" max="3.5" step="0.1" value="0" />
+    <input type="range" id="range-posx-${key}" min="-3.9" max="3.9" step="0.1" value="0" />
 
     <label>Geser Z: <span id="val-posz-${key}">0</span></label>
-    <input type="range" id="range-posz-${key}" min="-3.4" max="3.4" step="0.1" value="0" />
+    <input type="range" id="range-posz-${key}" min="-3.9" max="3.9" step="0.1" value="0" />
 
     <label>Rotasi Y: <span id="val-roty-${key}">0</span>°</label>
     <input type="range" id="range-roty-${key}" min="0" max="360" step="1" value="0" />
@@ -282,7 +474,6 @@ Object.keys(objectLabels).forEach((key) => {
   panelContainer.appendChild(details);
   objectPanels[key] = details;
 
-  // Event listeners khusus untuk objek ini
   const rX = details.querySelector(`#range-posx-${key}`);
   const rZ = details.querySelector(`#range-posz-${key}`);
   const rRot = details.querySelector(`#range-roty-${key}`);
@@ -300,6 +491,9 @@ Object.keys(objectLabels).forEach((key) => {
     obj.position.x = newX;
     rX.value = newX;
     vX.innerText = newX.toFixed(1);
+
+    if (key === 'lamp') lampLight.position.x = newX;
+    if (key === 'window') windowLight.position.x = newX + 0.15;
   });
 
   rZ.addEventListener('input', (e) => {
@@ -309,6 +503,9 @@ Object.keys(objectLabels).forEach((key) => {
     obj.position.z = newZ;
     rZ.value = newZ;
     vZ.innerText = newZ.toFixed(1);
+
+    if (key === 'lamp') lampLight.position.z = newZ;
+    if (key === 'window') windowLight.position.z = newZ;
   });
 
   rRot.addEventListener('input', (e) => {
@@ -328,7 +525,6 @@ Object.keys(objectLabels).forEach((key) => {
   });
 });
 
-// Sinkronkan nilai awal semua panel setelah semua aset 3D selesai dimuat
 function updateControlValues() {
   Object.keys(objectLabels).forEach((key) => {
     const obj = objectsMap[key];
@@ -354,14 +550,7 @@ function updateControlValues() {
   });
 }
 
-// D. Dinding Samping Kanan
-const rightWallGeo = new THREE.BoxGeometry(0.2, wallHeight, roomSize);
-const rightWall = new THREE.Mesh(rightWallGeo, wallMat);
-rightWall.position.set(roomSize / 2, wallHeight / 2, 0);
-rightWall.receiveShadow = true;
-scene.add(rightWall);
-
-// 5. Raycaster: Klik langsung benda 3D di layar untuk membuka panelnya
+// 5. Raycaster: Klik objek 3D di layar (buka panel & toggle lampu jika klik lampu)
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
 
@@ -377,7 +566,6 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   if (intersects.length > 0) {
     let clickedMesh = intersects[0].object;
 
-    // Cari root object yang cocok dengan objectsMap
     let foundKey = null;
     while (clickedMesh) {
       for (const [key, rootObj] of Object.entries(objectsMap)) {
@@ -390,11 +578,15 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
       clickedMesh = clickedMesh.parent;
     }
 
-    if (foundKey && objectPanels[foundKey]) {
-      // Tutup panel lain dan buka panel objek yang diklik
-      Object.values(objectPanels).forEach(panel => (panel.open = false));
-      objectPanels[foundKey].open = true;
-      objectPanels[foundKey].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (foundKey) {
+      if (foundKey === 'lamp') {
+        setLampState(!isLampOn);
+      }
+      if (objectPanels[foundKey]) {
+        Object.values(objectPanels).forEach(panel => (panel.open = false));
+        objectPanels[foundKey].open = true;
+        objectPanels[foundKey].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
     }
   }
 });
@@ -404,7 +596,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  });
+});
 
 // Animation Loop
 function animate() {
